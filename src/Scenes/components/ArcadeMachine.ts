@@ -6,7 +6,7 @@
 import 'phaser';
 import GameScene from '../GameScene';
 import GlobalInfo from '../../GlobalInfo';
-import { openArcade, isArcadeOpen } from '../../ui/ArcadeOverlay';
+import { openArcade, promptArcade, isArcadeOpen } from '../../ui/ArcadeOverlay';
 
 const CABINET_TEX = 'doom_chem_arcade_cabinet';
 
@@ -79,86 +79,125 @@ export interface ArcadeMachineOptions {
     tileY: number;
     padOffsetX?: number;
     padOffsetY?: number;
+    /** When true, hides the cabinet/sign/mat so it acts as a secret Easter egg. */
+    hidden?: boolean;
+    /** Optional explicit list of walkable tiles that trigger the interaction. */
+    triggerTiles?: { x: number; y: number }[];
+    /** Optional invisible click/tap zone in tile coordinates (used when hidden). */
+    hitZone?: { x: number; y: number; width: number; height: number };
+    /** When set, asks a Yes/No confirmation prompt before opening the arcade. */
+    promptSpeaker?: string;
+    promptText?: string;
     url?: string;
     title?: string;
 }
 
 export class ArcadeMachine {
     constructor(scene: GameScene, opts: ArcadeMachineOptions) {
-        ensureCabinetTexture(scene);
-
         const tw = scene.map.tileWidth;
         const th = scene.map.tileHeight;
         const padX = opts.tileX + (opts.padOffsetX ?? 0);
         const padY = opts.tileY + (opts.padOffsetY ?? 1);
 
-        const cabX = opts.tileX * tw + tw / 2;
-        const cabY = opts.tileY * th + th / 2;
-
-        // Place pixel-art cabinet sprite anchored cleanly on its tile
-        const sprite = scene.add.image(cabX, cabY + 2, CABINET_TEX)
-            .setOrigin(0.5, 0.78)
-            .setDisplaySize(tw * 1.35, th * 1.85)
-            .setDepth(20)
-            .setInteractive({ useHandCursor: true });
-
-        // Subtle CRT screen glow aura pulsing around the cabinet
-        const glow = scene.add.rectangle(cabX, cabY - 4, tw * 1.0, th * 0.7, 0x00ff88, 0.16)
-            .setDepth(19);
-        scene.tweens.add({
-            targets: glow,
-            alpha: { from: 0.08, to: 0.28 },
-            duration: 950,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut',
-        });
-
-        // Floating retro arcade sign above the cabinet
-        const sign = scene.add.text(cabX, cabY - th * 1.15, 'DOOM CHEM', {
-            fontFamily: 'Courier New',
-            fontSize: '7px',
-            color: '#00ff88',
-            backgroundColor: '#071410',
-            padding: { x: 2, y: 1 },
-            fontStyle: 'bold',
-        }).setOrigin(0.5).setDepth(21).setResolution(4);
-
-        // Glowing PLAY floor mat on the adjacent walkable tile
-        const matX = padX * tw + tw / 2;
-        const matY = padY * th + th / 2;
-        const mat = scene.add.rectangle(matX, matY, tw, th, 0x00ff88, 0.22)
-            .setStrokeStyle(1, 0x00ff88, 0.9)
-            .setDepth(5)
-            .setInteractive({ useHandCursor: true });
-        const matLabel = scene.add.text(matX, matY, 'PLAY', {
-            fontFamily: 'Courier New',
-            fontSize: '6px',
-            color: '#d9ffe9',
-            fontStyle: 'bold',
-        }).setOrigin(0.5).setDepth(6).setResolution(4);
-
-        scene.tweens.add({
-            targets: [mat, matLabel],
-            alpha: { from: 0.55, to: 1 },
-            duration: 900,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut',
-        });
+        const destroyables: Phaser.GameObjects.GameObject[] = [];
 
         const launch = (): void => {
             if (GlobalInfo._gameProgress.inDialogue || isArcadeOpen()) return;
-            openArcade(opts.url, opts.title);
+            if (opts.promptText) {
+                promptArcade({
+                    speaker: opts.promptSpeaker,
+                    prompt: opts.promptText,
+                    url: opts.url,
+                    title: opts.title,
+                });
+            } else {
+                openArcade(opts.url, opts.title);
+            }
         };
 
-        // Click / tap support for desktop & mobile
-        sprite.on('pointerdown', launch);
-        mat.on('pointerdown', launch);
+        if (opts.hidden) {
+            // Invisible click/tap target (e.g., over the painted CRT TV in Home)
+            if (opts.hitZone) {
+                const hz = opts.hitZone;
+                const zone = scene.add.zone(
+                    hz.x * tw,
+                    hz.y * th,
+                    hz.width * tw,
+                    hz.height * th,
+                ).setOrigin(0.5).setDepth(20).setInteractive({ useHandCursor: true });
+                zone.on('pointerdown', launch);
+                destroyables.push(zone);
+            }
+        } else {
+            ensureCabinetTexture(scene);
 
-        // Step-onto-mat trigger (armed only after stepping off so closing the
-        // arcade never immediately re-opens it)
-        const triggerKeys = new Set([`${opts.tileX},${opts.tileY}`, `${padX},${padY}`]);
+            const cabX = opts.tileX * tw + tw / 2;
+            const cabY = opts.tileY * th + th / 2;
+
+            // Place pixel-art cabinet sprite anchored cleanly on its tile
+            const sprite = scene.add.image(cabX, cabY + 2, CABINET_TEX)
+                .setOrigin(0.5, 0.78)
+                .setDisplaySize(tw * 1.35, th * 1.85)
+                .setDepth(20)
+                .setInteractive({ useHandCursor: true });
+
+            // Subtle CRT screen glow aura pulsing around the cabinet
+            const glow = scene.add.rectangle(cabX, cabY - 4, tw * 1.0, th * 0.7, 0x00ff88, 0.16)
+                .setDepth(19);
+            scene.tweens.add({
+                targets: glow,
+                alpha: { from: 0.08, to: 0.28 },
+                duration: 950,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+            });
+
+            // Floating retro arcade sign above the cabinet
+            const sign = scene.add.text(cabX, cabY - th * 1.15, 'DOOM CHEM', {
+                fontFamily: 'Courier New',
+                fontSize: '7px',
+                color: '#00ff88',
+                backgroundColor: '#071410',
+                padding: { x: 2, y: 1 },
+                fontStyle: 'bold',
+            }).setOrigin(0.5).setDepth(21).setResolution(4);
+
+            // Glowing PLAY floor mat on the adjacent walkable tile
+            const matX = padX * tw + tw / 2;
+            const matY = padY * th + th / 2;
+            const mat = scene.add.rectangle(matX, matY, tw, th, 0x00ff88, 0.22)
+                .setStrokeStyle(1, 0x00ff88, 0.9)
+                .setDepth(5)
+                .setInteractive({ useHandCursor: true });
+            const matLabel = scene.add.text(matX, matY, 'PLAY', {
+                fontFamily: 'Courier New',
+                fontSize: '6px',
+                color: '#d9ffe9',
+                fontStyle: 'bold',
+            }).setOrigin(0.5).setDepth(6).setResolution(4);
+
+            scene.tweens.add({
+                targets: [mat, matLabel],
+                alpha: { from: 0.55, to: 1 },
+                duration: 900,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+            });
+
+            sprite.on('pointerdown', launch);
+            mat.on('pointerdown', launch);
+            destroyables.push(sprite, glow, sign, mat, matLabel);
+        }
+
+        // Step-onto trigger (armed only after stepping off so closing the prompt
+        // or arcade never immediately re-opens it)
+        const tiles = opts.triggerTiles ?? [
+            { x: opts.tileX, y: opts.tileY },
+            { x: padX, y: padY },
+        ];
+        const triggerKeys = new Set(tiles.map(t => `${t.x},${t.y}`));
         const onPad = (): boolean => {
             try {
                 const p = scene.gridEngine.getPosition(scene.playerName);
@@ -182,11 +221,7 @@ export class ArcadeMachine {
         scene.events.once('shutdown', () => {
             sub.unsubscribe();
             scene.events.off('wake', reArm);
-            sprite.destroy();
-            glow.destroy();
-            sign.destroy();
-            mat.destroy();
-            matLabel.destroy();
+            destroyables.forEach(obj => obj.destroy());
         });
     }
 }

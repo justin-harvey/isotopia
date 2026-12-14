@@ -2176,3 +2176,19 @@ html, body {
         font-size: 13px;
     }
 }
+
+.npc-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.npc-next--secondary {
+    background: #334155;
+    border-color: #64748b;
+}
+
+.npc-next--secondary:hover {
+    background: #475569;
+}

@@ -5,6 +5,7 @@
 import GlobalInfo from '../GlobalInfo';
 
 let isOpen = false;
+let isPromptOpen = false;
 let activeOverlay: HTMLDivElement | null = null;
 
 function setDialogue(active: boolean): void {
@@ -13,7 +14,69 @@ function setDialogue(active: boolean): void {
 }
 
 export function isArcadeOpen(): boolean {
-    return isOpen;
+    return isOpen || isPromptOpen;
+}
+
+export function promptArcade(opts?: {
+    speaker?: string;
+    prompt?: string;
+    url?: string;
+    title?: string;
+}): void {
+    if (isOpen || isPromptOpen) return;
+    isPromptOpen = true;
+    setDialogue(true);
+
+    const speaker = opts?.speaker ?? 'Old CRT TV';
+    const prompt = opts?.prompt ?? 'Turn on the TV?';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'npc-dialog-overlay';
+    overlay.innerHTML = `
+        <div class="npc-dialog">
+            <div class="npc-speaker">${speaker}</div>
+            <div class="npc-line">${prompt}</div>
+            <div class="npc-dialog-actions">
+                <button type="button" class="npc-next arcade-prompt-yes">Yes ▶</button>
+                <button type="button" class="npc-next npc-next--secondary arcade-prompt-no">No</button>
+            </div>
+        </div>`;
+
+    const yesBtn = overlay.querySelector('.arcade-prompt-yes') as HTMLButtonElement;
+    const noBtn = overlay.querySelector('.arcade-prompt-no') as HTMLButtonElement;
+
+    const cleanup = (): void => {
+        window.removeEventListener('keydown', onKey);
+        overlay.remove();
+        isPromptOpen = false;
+    };
+
+    const dismiss = (): void => {
+        cleanup();
+        setDialogue(false);
+    };
+
+    const confirm = (): void => {
+        cleanup();
+        openArcade(opts?.url, opts?.title);
+    };
+
+    const onKey = (e: KeyboardEvent): void => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            dismiss();
+        }
+    };
+
+    yesBtn.addEventListener('click', confirm);
+    noBtn.addEventListener('click', dismiss);
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) dismiss();
+    });
+    window.addEventListener('keydown', onKey);
+
+    document.body.appendChild(overlay);
+    yesBtn.focus();
 }
 
 export function closeArcade(): void {
