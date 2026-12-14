@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DOOM Chem">
+    <title>DOOM Chemistry Escape Room</title>
+    <meta name="description" content="Explore a 3D DOOM-style chemistry laboratory, unlock security doors, and solve interactive chemistry puzzles to escape.">
+    <meta name="theme-color" content="#00ff88">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+    <link rel="stylesheet" href="chemistry-components.css">
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #070a0d;
+            font-family: 'Courier New', monospace;
+            color: #00ff88;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            flex: 1;
+            background: #090d10;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        /* iPad / Touch Controls Overlay */
+        #touchControls {
+            position: absolute;
+            inset: 0 0 88px 0;
+            pointer-events: none;
+            z-index: 120;
+            display: none;
+        }
+
+        #touchControls.active {
+            display: block;
+        }
+
+        #joystickZone {
+            position: absolute;
+            bottom: 22px;
+            left: 24px;
+            width: 132px;
+            height: 132px;
+            border-radius: 50%;
+            background: rgba(10, 22, 28, 0.55);
+            border: 2px solid rgba(0, 255, 136, 0.55);
+            box-shadow: 0 0 18px rgba(0, 255, 136, 0.2);
+            pointer-events: all;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #joystickKnob {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #55ffc0, #00aa63);
+            border: 2px solid #e2fff3;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        #touchInteractBtn {
+            position: absolute;
+            bottom: 32px;
+            right: 26px;
+            width: 104px;
+            height: 104px;
+            border-radius: 50%;
+            background: rgba(18, 30, 38, 0.65);
+            border: 3px solid rgba(148, 163, 184, 0.45);
+            color: #94a3b8;
+            font-family: 'Courier New', monospace;
+            font-size: 15px;
+            font-weight: bold;
+            pointer-events: all;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: transform 0.12s, background 0.2s, border-color 0.2s, box-shadow 0.2s;
+        }
+
+        #touchInteractBtn.ready {
+            background: radial-gradient(circle, rgba(0, 170, 99, 0.9), rgba(0, 92, 56, 0.92));
+            border-color: #00ff88;
+            color: #ffffff;
+            box-shadow: 0 0 24px rgba(0, 255, 136, 0.65);
+        }
+
+        #touchInteractBtn:active {
+            transform: scale(0.92);
+        }
+
+        #touchZapBtn {
+            position: absolute;
+            bottom: 148px;
+            right: 34px;
+            width: 82px;
+            height: 82px;
+            border-radius: 50%;
+            background: rgba(20, 40, 56, 0.78);
+            border: 3px solid #38bdf8;
+            color: #e0f2fe;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            font-weight: bold;
+            pointer-events: all;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+            transition: transform 0.1s;
+        }
+
+        #touchZapBtn:active {
+            transform: scale(0.9);
+            background: rgba(56, 189, 248, 0.85);
+            color: #071018;
+        }
+
+        #chemistFace {
+            width: 58px;
+            height: 58px;
+            background: #141c24;
+            border: 2px solid #00ff88;
+            border-radius: 6px;
+            image-rendering: pixelated;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.7);
+            flex-shrink: 0;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 22px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .mode-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid #3c4d5e;
+            color: #cbd5e1;
+            padding: 10px 16px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.selected {
+            background: rgba(0, 255, 136, 0.16);
+            border-color: #00ff88;
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(0, 255, 136, 0.3);
+        }
+
+        @media (max-width: 768px) {
+            #hud {
+                padding: 8px 12px;
+                gap: 10px;
+            }
+            .hud-health {
+                min-width: 110px;
+            }
+            .hud-stats {
+                gap: 12px;
+            }
+            .hud-value {
+                font-size: 15px;
+            }
+            .hud-btn {
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+            .puzzle-options {
+                grid-template-columns: 1fr;
+            }
+            .start-controls {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        #ui {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Bottom Retro Lab HUD */
+        #hud {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 88px;
+            background: linear-gradient(to bottom, #161d24, #0c1116);
+            border-top: 2px solid #00ff88;
+            box-shadow: 0 -4px 20px rgba(0, 255, 136, 0.15);
+            padding: 10px 20px;
+            pointer-events: all;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .hud-section {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .hud-health {
+            min-width: 190px;
+            flex: 1;
+            max-width: 260px;
+        }
+
+        .hud-label {
+            font-size: 11px;
+            color: #8aa0b2;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .hud-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #e2fff3;
+        }
+
+        #healthBar {
+            height: 16px;
+            background: #1a222b;
+            border: 1px solid #3c4d5e;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        #healthFill {
+            height: 100%;
+            background: linear-gradient(to right, #ef4444, #facc15 45%, #00ff88);
+            width: 100%;
+            transition: width 0.25s ease;
+        }
+
+        .hud-stats {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .hud-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .hud-btn {
+            background: #1a2530;
+            border: 1px solid #00ff88;
+            color: #00ff88;
+            padding: 7px 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s;
+        }
+
+        .hud-btn:hover {
+            background: #004d2e;
+            transform: translateY(-1px);
+        }
+
+        /* Collapsible Controls Overlay */
+        #gameInstructions {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: rgba(10, 16, 22, 0.92);
+            padding: 14px 18px;
+            border: 2px solid #00ff88;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.7;
+            pointer-events: all;
+            display: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+        }
+
+        #gameInstructions strong {
+            color: #ffd700;
+        }
+
+        /* Start Screen */
+        #startScreen {
+            position: fixed;
+            inset: 0;
+            height: 100vh;
+            height: 100dvh;
+            background: radial-gradient(circle at center, #0e1e1c 0%, #05080b 75%);
+            display: flex;
+            flex-direction: column;
+            justify-content: safe center;
+            align-items: center;
+            text-align: center;
+            padding: 20px 20px calc(48px + env(safe-area-inset-bottom));
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+            z-index: 200;
+        }
+
+        #startScreen h1 {
+            font-size: clamp(36px, 6vw, 64px);
+            color: #ff3b3b;
+            letter-spacing: 6px;
+            margin: 0;
+            text-shadow: 0 0 24px rgba(255, 59, 59, 0.65);
+        }
+
+        #startScreen h2 {
+            font-size: clamp(16px, 2.6vw, 24px);
+            color: #00ff88;
+            margin: 6px 0 14px;
+            letter-spacing: 2px;
+        }
+
+        .start-desc {
+            color: #b7cbd9;
+            max-width: 560px;
+            line-height: 1.5;
+            font-size: 14px;
+            margin: 0 0 16px;
+        }
+
+        .start-controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(170px, 1fr));
+            gap: 6px 18px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 8px;
+            padding: 12px 18px;
+            margin-top: 18px;
+            font-size: 12px;
+            color: #cbd5e1;
+            text-align: left;
+        }
+
+        .start-controls b {
+            color: #00ff88;
+        }
+
+        .primary-btn {
+            background: linear-gradient(135deg, #007a47, #00aa63);
+            border: 2px solid #00ff88;
+            color: #ffffff;
+            padding: 14px 34px;
+            font-size: 18px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.35);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .primary-btn:hover {
+            transform: scale(1.04);
+            box-shadow: 0 0 28px rgba(0, 255, 136, 0.6);
+        }
+
+        /* Puzzle Modal */
+        #puzzleModal {
+            position: absolute;
+            top: 46%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #121a21;
+            border: 2px solid #00ff88;
+            box-shadow: 0 12px 45px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 255, 136, 0.2);
+            padding: 24px;
+            border-radius: 10px;
+            width: min(600px, 92vw);
+            max-height: 78vh;
+            overflow-y: auto;
+            display: none;
+            pointer-events: all;
+            z-index: 250;
+            outline: none;
+        }
+
+        #puzzleModal h2 {
+            color: #00ff88;
+            text-align: center;
+            margin: 0 0 14px;
+            font-size: 21px;
+        }
+
+        .puzzle-question {
+            font-size: 17px;
+            color: #f1f5f9;
+            line-height: 1.5;
+            margin: 10px 0 8px;
+            text-align: center;
+        }
+
+        .number-key-hint {
+            text-align: center;
+            color: #4ecdc4;
+            font-size: 12px;
+            margin-bottom: 14px;
+        }
+
+        .puzzle-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 12px 0;
+        }
+
+        .puzzle-feedback {
+            margin: 14px 0 4px;
+            padding: 12px 14px;
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .feedback-correct {
+            background: rgba(34, 197, 94, 0.18);
+            border: 1px solid #22c55e;
+            color: #bbf7d0;
+        }
+
+        .feedback-incorrect {
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid #ef4444;
+            color: #fecaca;
+        }
+
+        .puzzle-fun-fact {
+            background: rgba(78, 205, 196, 0.12);
+            border: 1px solid rgba(78, 205, 196, 0.45);
+            color: #b5f3ee;
+            padding: 10px 12px;
+            border-radius: 6px;
+            margin-top: 14px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .modal-actions {
+            text-align: center;
+            margin-top: 18px;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        #submitAnswer, #closePuzzle {
+            background: #005c38;
+            border: 2px solid #00ff88;
+            color: #e2fff3;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s;
+        }
+
+        #closePuzzle {
+            background: #27313b;
+            border-color: #64748b;
+            color: #cbd5e1;
+        }
+
+        #submitAnswer:hover:not(:disabled) {
+            background: #007d4c;
+            transform: translateY(-1px);
+        }
+
+        #submitAnswer:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #closePuzzle:hover {
+            background: #364352;
+        }
+
+        /* Toasts, Puns, Molecules, Confetti */
+        .temp-toast {
+            position: fixed;
+            top: 52px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 16, 22, 0.92);
+            border: 2px solid #00ff88;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            z-index: 300;
+            pointer-events: none;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .chemistry-pun {
+            position: fixed;
+            bottom: 102px;
+            right: 16px;
+            max-width: 340px;
+            background: linear-gradient(135deg, #1b3a4b, #0f2933);
+            border: 1px solid #4ecdc4;
+            color: #e2fff9;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            z-index: 180;
+            pointer-events: none;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+        }
+
+        .chemistry-pun.show {
+            animation: pun-in 0.35s ease-out forwards;
+        }
+
+        .chemistry-pun.hide {
+            animation: pun-out 0.35s ease-in forwards;
+        }
+
+        @keyframes pun-in {
+            from { opacity: 0; transform: translateX(30px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes pun-out {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(30px); }
+        }
+
+        .floating-molecule {
+            position: fixed;
+            font-size: 18px;
+            color: rgba(0, 255, 136, 0.28);
+            pointer-events: none;
+            z-index: 5;
+            animation: float-molecule 14s linear forwards;
+        }
+
+        @keyframes float-molecule {
+            0% { transform: translateY(90vh) rotate(0deg); opacity: 0; }
+            15% { opacity: 0.35; }
+            85% { opacity: 0.35; }
+            100% { transform: translateY(-40px) rotate(180deg); opacity: 0; }
+        }
+
+        .confetti-piece {
+            position: fixed;
+            top: -12px;
+            width: 9px;
+            height: 9px;
+            pointer-events: none;
+            z-index: 350;
+            animation: confetti-fall 2.8s linear forwards;
+        }
+
+        @keyframes confetti-fall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+        }
+
+        .success-celebration {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 260;
+            background: radial-gradient(circle, rgba(0, 255, 136, 0.18) 0%, transparent 65%);
+            animation: celebration-flash 0.9s ease-out forwards;
+        }
+
+        @keyframes celebration-flash {
+            0% { opacity: 0; }
+            40% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        /* Win / Game Over Overlays */
+        .end-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 24px;
+            z-index: 400;
+            font-family: 'Courier New', monospace;
+        }
+
+        .win-overlay {
+            background: radial-gradient(circle, rgba(10, 46, 30, 0.95), rgba(5, 12, 18, 0.97));
+            color: #00ff88;
+        }
+
+        .gameover-overlay {
+            background: radial-gradient(circle, rgba(55, 12, 16, 0.95), rgba(10, 6, 8, 0.97));
+            color: #ff6b6b;
+        }
+
+        .end-overlay h1 {
+            font-size: clamp(32px, 5vw, 54px);
+            margin: 0 0 10px;
+        }
+
+        .end-overlay h2 {
+            font-size: 20px;
+            color: #e2e8f0;
+            margin: 0 0 24px;
+        }
+
+        .end-stats {
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 10px;
+            padding: 18px 34px;
+            margin-bottom: 24px;
+            font-size: 18px;
+            line-height: 1.7;
+            color: #f1f5f9;
+        }
+
+        .end-grade {
+            font-size: 24px;
+            margin-top: 10px;
+            color: #ffd700;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="startScreen">
+            <h1>DOOM</h1>
+            <h2><i data-icon="beaker"></i> CHEMISTRY ESCAPE ROOM <i data-icon="beaker"></i></h2>
+            <p class="start-desc">
+                You are locked inside a 6-sector chemistry research facility. Explore the 3D lab,
+                solve all 6 interactive chemistry stations to unlock blast doors, grab health packs
+                and the master keycard, and escape!
+            </p>
+            <div class="mode-selector" role="group" aria-label="Game Mode">
+                <button type="button" class="mode-btn selected" data-mode="hangar"><i data-icon="columns"></i> Grand Hangar (IB Atomic Structure — 6 Qs)</button>
+                <button type="button" class="mode-btn" data-mode="full"><i data-icon="flame"></i> Full Facility (2 Floors: Pioneers &amp; IB Lab — 12 Qs)</button>
+                <button type="button" class="mode-btn" data-mode="classic"><i data-icon="flask"></i> Classic Compact Lab (IB Foundations — 6 Qs)</button>
+            </div>
+            <button id="startButton" class="primary-btn"><i data-icon="flask"></i> START EXPERIMENT</button>
+            <div class="start-controls">
+                <div><b>W / A / S / D</b> — Move &amp; Strafe</div>
+                <div><b>Mouse / Arrows</b> — Look Around</div>
+                <div><b>Space / ZAP</b> — Neutralize Rogue Molecules</div>
+                <div><b>E / SOLVE</b> — Use Station / Door</div>
+                <div><b>iPad / Touch</b> — Left Stick + Drag to Look</div>
+                <div><b>1 – 4 / Tap</b> — Answer Chemistry Quiz</div>
+            </div>
+        </div>
+
+        <div id="ui">
+            <div id="touchControls" aria-label="Touch Controls">
+                <div id="joystickZone">
+                    <div id="joystickKnob"></div>
+                </div>
+                <button id="touchZapBtn" type="button">
+                    <span style="font-size: 22px;" data-icon="bolt"></span>
+                    <span>ZAP</span>
+                </button>
+                <button id="touchInteractBtn" type="button">
+                    <span id="touchInteractIcon" style="font-size: 24px;" data-icon="flask"></span>
+                    <span id="touchInteractLabel">USE</span>
+                </button>
+            </div>
+
+            <div id="gameInstructions">
+                <strong>CONTROLS</strong><br>
+                <b>W / A / S / D</b> — Move &amp; Strafe (<b>Shift</b> to Sprint)<br>
+                <b>Click View</b> — Mouse Look (or use <b>← / →</b> Arrow Keys)<br>
+                <b>Space</b> — Fire Base-Neutralizer at Rogue Molecules<br>
+                <b>E</b> — Interact with Stations &amp; Locked Doors<br>
+                <b>1–4 / Enter</b> — Answer Chemistry Quizzes<br>
+                <b>M</b> — Toggle Sound &nbsp;|&nbsp; <b>H / ESC</b> — Hide Controls
+            </div>
+
+            <div id="hud">
+                <div class="hud-section hud-health">
+                    <div style="display:flex; justify-content:space-between;">
+                        <span class="hud-label">Health</span>
+                        <span id="healthValue" class="hud-label" style="color:#00ff88; font-weight:bold;">100%</span>
+                    </div>
+                    <div id="healthBar"><div id="healthFill"></div></div>
+                </div>
+
+                <canvas id="chemistFace" width="56" height="56" title="Lab Chemist Status"></canvas>
+
+                <div class="hud-stats">
+                    <div class="hud-section">
+                        <span class="hud-label">Floor</span>
+                        <span id="floorDisplay" class="hud-value" style="color:#a78bfa;">1/1</span>
+                    </div>
+                    <div class="hud-section">
+                        <span class="hud-label">Puzzles</span>
+                        <span class="hud-value"><span id="puzzlesSolved">0</span>/<span id="puzzlesTotal">6</span></span>
+                    </div>
+                    <div class="hud-section">
+                        <span class="hud-label">Score</span>
+                        <span id="score" class="hud-value" style="color:#ffd700;">0</span>
+                    </div>
+                    <div class="hud-section">
+                        <span class="hud-label">Keys</span>
+                        <span id="keysFound" class="hud-value" style="color:#4ecdc4;">0</span>
+                    </div>
+                    <div class="hud-section">
+                        <span class="hud-label">Time</span>
+                        <span id="gameTime" class="hud-value">00:00</span>
+                    </div>
+                </div>
+
+                <div class="hud-actions">
+                    <button id="helpToggle" class="hud-btn"><i data-icon="help"></i> Controls (H)</button>
+                    <button id="soundToggle" class="hud-btn"><i data-icon="soundOn"></i> SFX: ON</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="puzzleModal">
+            <h2 id="puzzleTitle"><i data-icon="beaker"></i> Chemistry Challenge</h2>
+            <div id="puzzleContent"></div>
+            <div class="modal-actions">
+                <button id="submitAnswer"><i data-icon="microscope"></i> Submit Answer</button>
+                <button id="closePuzzle">Close (ESC)</button>
+            </div>
+        </div>
+
+        <div id="floating-molecules"></div>
+        <div id="chemistry-puns"></div>
+    </div>
+
+    <script src="icons.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
